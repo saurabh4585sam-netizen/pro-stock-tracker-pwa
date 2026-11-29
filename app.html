@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pro Stock Tracker</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#111827" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, Arial, sans-serif;
+    }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #111827;
+      color: #f9fafb;
+    }
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0 0 4px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #9ca3af;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .form-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #4b5563;
+      background: #111827;
+      color: #f9fafb;
+      font-size: 15px;
+    }
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-add {
+      width: 100%;
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid #374151;
+    }
+    .item:last-child {
+      border-bottom: none;
+    }
+    .item-name {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .item-qty {
+      font-size: 13px;
+      color: #9ca3af;
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-small {
+      padding: 6px 10px;
+      font-size: 13px;
+      background: #374151;
+      color: #f9fafb;
+    }
+    .btn-del {
+      background: #dc2626;
+      color: #ffffff;
+    }
+    .empty {
+      text-align: center;
+      color: #9ca3af;
+      padding: 16px 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Pro Stock Tracker</h1>
+    <div class="subtitle">Saved locally in your browser • Ready for PWA</div>
+
+    <div class="card">
+      <div class="form-row">
+        <input id="itemName" type="text" placeholder="Item name (e.g. Sugar, Rice)" />
+        <input id="itemQty" type="number" placeholder="Qty" style="max-width: 100px;" />
+      </div>
+      <button class="btn-add" onclick="addItem()">+ Add Stock Item</button>
+    </div>
+
+    <div class="card" id="stockList"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "pro_stock_tracker_items_v1";
+
+    function getItems() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveItems(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function addItem() {
+      const nameInput = document.getElementById("itemName");
+      const qtyInput = document.getElementById("itemQty");
+      const name = nameInput.value.trim();
+      const qty = parseInt(qtyInput.value, 10);
+
+      if (!name || isNaN(qty)) return;
+
+      const items = getItems();
+      items.unshift({ id: Date.now(), name, qty });
+      saveItems(items);
+
+      nameInput.value = "";
+      qtyInput.value = "";
+      renderItems();
+    }
+
+    function changeQty(id, delta) {
+      const items = getItems().map((item) => {
+        if (item.id === id) {
+          const nextQty = Math.max(0, item.qty + delta);
+          return { ...item, qty: nextQty };
+        }
+        return item;
+      });
+      saveItems(items);
+      renderItems();
+    }
+
+    function deleteItem(id) {
+      const items = getItems().filter((item) => item.id !== id);
+      saveItems(items);
+      renderItems();
+    }
+
+    function renderItems() {
+      const listEl = document.getElementById("stockList");
+      const items = getItems();
+
+      if (!items.length) {
+        listEl.innerHTML = '<div class="empty">No stock items added yet.</div>';
+        return;
+      }
+
+      listEl.innerHTML = items
+        .map(
+          (item) => `
+          <div class="item">
+            <div>
+              <div class="item-name">${escapeHtml(item.name)}</div>
+              <div class="item-qty">Stock: ${item.qty}</div>
+            </div>
+            <div class="actions">
+              <button class="btn-small" onclick="changeQty(${item.id}, 1)">+1</button>
+              <button class="btn-small" onclick="changeQty(${item.id}, -1)">-1</button>
+              <button class="btn-small btn-del" onclick="deleteItem(${item.id})">✕</button>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    renderItems();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
