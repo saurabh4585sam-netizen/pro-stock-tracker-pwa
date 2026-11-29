@@ -1,0 +1,10 @@
+{
+  "name": "Pro Stock Tracker",
+  "short_name": "Stock Tracker",
+  "start_url": "/app.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#111827",
+  "orientation": "portrait"
+}
