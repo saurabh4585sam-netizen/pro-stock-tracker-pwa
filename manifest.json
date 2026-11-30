@@ -1,10 +1,23 @@
 {
   "name": "Pro Stock Tracker",
   "short_name": "Stock Tracker",
+  "description": "Simple and fast stock and inventory tracker for daily items.",
   "start_url": "/app.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#111827",
   "theme_color": "#111827",
-  "orientation": "portrait"
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://dummyimage.com/192x192/2563eb/ffffff.png&text=ST",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://dummyimage.com/512x512/2563eb/ffffff.png&text=ST",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }
