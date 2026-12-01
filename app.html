@@ -4,53 +4,52 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pro Stock Tracker</title>
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#111827" />
   <style>
-    * {
-      box-sizing: border-box;
-      font-family: system-ui, -apple-system, Arial, sans-serif;
-    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
       margin: 0;
       padding: 16px;
-      background: #111827;
-      color: #f9fafb;
+      background: #0f172a;
+      color: #f8fafc;
     }
     .container {
-      max-width: 520px;
+      max-width: 540px;
       margin: 0 auto;
     }
     h1 {
-      font-size: 22px;
       margin: 0 0 4px;
+      font-size: 24px;
     }
-    .subtitle {
+    .sub {
+      margin: 0 0 16px;
+      color: #94a3b8;
       font-size: 13px;
-      color: #9ca3af;
-      margin-bottom: 16px;
     }
     .card {
-      background: #1f2937;
-      border: 1px solid #374151;
+      background: #1e293b;
+      border: 1px solid #334155;
       border-radius: 12px;
       padding: 14px;
       margin-bottom: 14px;
     }
-    .form-row {
+    .row {
       display: flex;
       gap: 8px;
-      margin-bottom: 10px;
+      flex-wrap: wrap;
     }
-    input {
+    input, textarea {
       width: 100%;
       padding: 10px 12px;
       border-radius: 8px;
-      border: 1px solid #4b5563;
-      background: #111827;
-      color: #f9fafb;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
       font-size: 15px;
     }
+    .grow { flex: 1 1 180px; }
+    .qty-input { width: 90px; }
     button {
       padding: 10px 14px;
       border: none;
@@ -58,162 +57,309 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-    }
-    .btn-add {
-      width: 100%;
+      color: #fff;
       background: #2563eb;
-      color: #ffffff;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-secondary { background: #334155; color: #e2e8f0; }
+    .btn-warning { background: #b45309; }
+    .btn-danger { background: #dc2626; }
+    .btn-success { background: #15803d; }
+    .btn-sm { padding: 6px 10px; font-size: 13px; }
+    .full-btn { width: 100%; margin-top: 10px; }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 10px;
     }
     .item {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding: 10px 0;
-      border-bottom: 1px solid #374151;
+      padding: 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      margin-bottom: 8px;
     }
-    .item:last-child {
-      border-bottom: none;
+    .item.low-stock {
+      border-color: #f59e0b;
+      background: rgba(180, 83, 9, 0.16);
     }
-    .item-name {
-      font-size: 16px;
-      font-weight: 600;
+    .item-name { font-weight: 700; font-size: 16px; }
+    .item-qty { font-size: 13px; color: #cbd5e1; margin-top: 2px; }
+    .badge-low {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #f59e0b;
+      color: #111827;
     }
-    .item-qty {
-      font-size: 13px;
-      color: #9ca3af;
-    }
-    .actions {
-      display: flex;
-      gap: 6px;
-    }
-    .btn-small {
-      padding: 6px 10px;
-      font-size: 13px;
-      background: #374151;
-      color: #f9fafb;
-    }
-    .btn-del {
-      background: #dc2626;
-      color: #ffffff;
-    }
+    .actions { display: flex; gap: 6px; }
     .empty {
       text-align: center;
-      color: #9ca3af;
-      padding: 16px 0;
+      color: #94a3b8;
+      padding: 18px 8px;
       font-size: 14px;
+    }
+    textarea {
+      min-height: 90px;
+      margin-top: 8px;
+      font-size: 12px;
+      font-family: monospace;
+    }
+    .msg {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #86efac;
+      min-height: 18px;
     }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <div class="subtitle">Saved locally in your browser • Ready for PWA</div>
+    <p class="sub">Saved locally in your browser • Low-stock alert, search & backup ready</p>
 
+    <!-- Add Stock Form -->
     <div class="card">
-      <div class="form-row">
-        <input id="itemName" type="text" placeholder="Item name (e.g. Sugar, Rice)" />
-        <input id="itemQty" type="number" placeholder="Qty" style="max-width: 100px;" />
-      </div>
-      <button class="btn-add" onclick="addItem()">+ Add Stock Item</button>
+      <form id="addForm">
+        <div class="row">
+          <input id="itemName" class="grow" type="text" placeholder="Item name (e.g. Sugar, Rice)" required />
+          <input id="itemQty" class="qty-input" type="number" min="0" placeholder="Qty" required />
+        </div>
+        <button type="submit" class="full-btn">+ Add Stock Item</button>
+      </form>
     </div>
 
-    <div class="card" id="stockList"></div>
+    <!-- Search, Filter & Stock List -->
+    <div class="card">
+      <div class="toolbar">
+        <input id="searchInput" type="text" placeholder="Search item..." />
+        <button id="lowFilterBtn" type="button" class="btn-secondary btn-sm">Low Only</button>
+      </div>
+
+      <div class="stats">
+        <span id="totalCount">Items: 0</span>
+        <span id="lowCount">Low stock (&le;3): 0</span>
+      </div>
+
+      <div id="stockList"></div>
+    </div>
+
+    <!-- Backup & Restore -->
+    <div class="card">
+      <div class="row">
+        <button id="exportBtn" type="button" class="btn-success btn-sm">Copy Backup</button>
+        <button id="downloadBtn" type="button" class="btn-secondary btn-sm">Download JSON</button>
+        <button id="importBtn" type="button" class="btn-warning btn-sm">Restore Backup</button>
+      </div>
+      <textarea id="backupBox" placeholder="Backup JSON yahan dikhega ya restore karne ke liye backup JSON yahan paste karein..."></textarea>
+      <div id="statusMsg" class="msg"></div>
+    </div>
   </div>
 
   <script>
     const STORAGE_KEY = "pro_stock_tracker_items_v1";
+    const LOW_THRESHOLD = 3;
 
-    function getItems() {
+    let items = loadItems();
+    let onlyLowStock = false;
+
+    const addForm = document.getElementById("addForm");
+    const itemNameInput = document.getElementById("itemName");
+    const itemQtyInput = document.getElementById("itemQty");
+    const searchInput = document.getElementById("searchInput");
+    const lowFilterBtn = document.getElementById("lowFilterBtn");
+    const totalCountEl = document.getElementById("totalCount");
+    const lowCountEl = document.getElementById("lowCount");
+    const stockListEl = document.getElementById("stockList");
+    const backupBox = document.getElementById("backupBox");
+    const exportBtn = document.getElementById("exportBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const importBtn = document.getElementById("importBtn");
+    const statusMsg = document.getElementById("statusMsg");
+
+    function loadItems() {
       try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
       } catch {
         return [];
       }
     }
 
-    function saveItems(items) {
+    function saveItems() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     }
 
-    function addItem() {
-      const nameInput = document.getElementById("itemName");
-      const qtyInput = document.getElementById("itemQty");
-      const name = nameInput.value.trim();
-      const qty = parseInt(qtyInput.value, 10);
-
-      if (!name || isNaN(qty)) return;
-
-      const items = getItems();
-      items.unshift({ id: Date.now(), name, qty });
-      saveItems(items);
-
-      nameInput.value = "";
-      qtyInput.value = "";
-      renderItems();
+    function showMessage(text, isError = false) {
+      statusMsg.style.color = isError ? "#fca5a5" : "#86efac";
+      statusMsg.textContent = text;
     }
 
-    function changeQty(id, delta) {
-      const items = getItems().map((item) => {
-        if (item.id === id) {
-          const nextQty = Math.max(0, item.qty + delta);
-          return { ...item, qty: nextQty };
-        }
-        return item;
+    function render() {
+      const query = searchInput.value.trim().toLowerCase();
+      const lowItemsCount = items.filter(i => Number(i.qty) <= LOW_THRESHOLD).length;
+
+      totalCountEl.textContent = `Items: ${items.length}`;
+      lowCountEl.textContent = `Low stock (≤${LOW_THRESHOLD}): ${lowItemsCount}`;
+      lowFilterBtn.className = onlyLowStock ? "btn-warning btn-sm" : "btn-secondary btn-sm";
+
+      const filtered = items.filter(item => {
+        const matchesName = item.name.toLowerCase().includes(query);
+        const matchesLow = !onlyLowStock || Number(item.qty) <= LOW_THRESHOLD;
+        return matchesName && matchesLow;
       });
-      saveItems(items);
-      renderItems();
-    }
 
-    function deleteItem(id) {
-      const items = getItems().filter((item) => item.id !== id);
-      saveItems(items);
-      renderItems();
-    }
+      stockListEl.innerHTML = "";
 
-    function renderItems() {
-      const listEl = document.getElementById("stockList");
-      const items = getItems();
-
-      if (!items.length) {
-        listEl.innerHTML = '<div class="empty">No stock items added yet.</div>';
+      if (filtered.length === 0) {
+        stockListEl.innerHTML = `<div class="empty">Koi matching item nahi mila.</div>`;
         return;
       }
 
-      listEl.innerHTML = items
-        .map(
-          (item) => `
-          <div class="item">
-            <div>
-              <div class="item-name">${escapeHtml(item.name)}</div>
-              <div class="item-qty">Stock: ${item.qty}</div>
+      filtered.forEach(item => {
+        const isLow = Number(item.qty) <= LOW_THRESHOLD;
+        const div = document.createElement("div");
+        div.className = `item${isLow ? " low-stock" : ""}`;
+
+        div.innerHTML = `
+          <div>
+            <div class="item-name">
+              ${escapeHtml(item.name)}
+              ${isLow ? `<span class="badge-low">LOW</span>` : ""}
             </div>
-            <div class="actions">
-              <button class="btn-small" onclick="changeQty(${item.id}, 1)">+1</button>
-              <button class="btn-small" onclick="changeQty(${item.id}, -1)">-1</button>
-              <button class="btn-small btn-del" onclick="deleteItem(${item.id})">✕</button>
-            </div>
+            <div class="item-qty">Stock: ${Number(item.qty)}</div>
           </div>
-        `
-        )
-        .join("");
+          <div class="actions">
+            <button type="button" class="btn-secondary btn-sm" onclick="changeQty('${item.id}', 1)">+1</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="changeQty('${item.id}', -1)">-1</button>
+            <button type="button" class="btn-danger btn-sm" onclick="deleteItem('${item.id}')">X</button>
+          </div>
+        `;
+        stockListEl.appendChild(div);
+      });
     }
 
     function escapeHtml(str) {
-      return str
+      return String(str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
 
-    renderItems();
+    addForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = itemNameInput.value.trim();
+      const qty = Math.max(0, parseInt(itemQtyInput.value, 10) || 0);
+      if (!name) return;
+
+      const existing = items.find(i => i.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        existing.qty = Number(existing.qty) + qty;
+      } else {
+        items.unshift({
+          id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+          name,
+          qty
+        });
+      }
+
+      saveItems();
+      render();
+      addForm.reset();
+      itemNameInput.focus();
+    });
+
+    window.changeQty = function(id, delta) {
+      const target = items.find(i => i.id === id);
+      if (!target) return;
+      target.qty = Math.max(0, Number(target.qty) + delta);
+      saveItems();
+      render();
+    };
+
+    window.deleteItem = function(id) {
+      items = items.filter(i => i.id !== id);
+      saveItems();
+      render();
+    };
+
+    searchInput.addEventListener("input", render);
+
+    lowFilterBtn.addEventListener("click", () => {
+      onlyLowStock = !onlyLowStock;
+      render();
+    });
+
+    exportBtn.addEventListener("click", async () => {
+      const jsonStr = JSON.stringify(items, null, 2);
+      backupBox.value = jsonStr;
+      try {
+        await navigator.clipboard.writeText(jsonStr);
+        showMessage("Backup JSON box mein aa gaya aur clipboard mein copy ho gaya.");
+      } catch {
+        showMessage("Backup JSON box mein aa gaya. Wahan se copy kar sakte hain.");
+      }
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      const jsonStr = JSON.stringify(items, null, 2);
+      backupBox.value = jsonStr;
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `stock-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showMessage("Backup JSON file download ho rahi hai.");
+    });
+
+    importBtn.addEventListener("click", () => {
+      try {
+        const parsed = JSON.parse(backupBox.value.trim());
+        if (!Array.isArray(parsed)) {
+          showMessage("Invalid backup format: list hona chahiye.", true);
+          return;
+        }
+        items = parsed
+          .filter(x => x && typeof x.name === "string" && x.name.trim() !== "")
+          .map((x, idx) => ({
+            id: String(x.id || (Date.now() + idx)),
+            name: x.name.trim(),
+            qty: Math.max(0, parseInt(x.qty, 10) || 0)
+          }));
+        saveItems();
+        render();
+        showMessage(`Restore safal raha (${items.length} items load hue).`);
+      } catch {
+        showMessage("Sahi JSON paste karein tab Restore dabayein.", true);
+      }
+    });
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
       });
     }
+
+    render();
   </script>
 </body>
 </html>
