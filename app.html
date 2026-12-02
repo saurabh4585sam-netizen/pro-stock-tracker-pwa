@@ -48,8 +48,9 @@
       color: #f8fafc;
       font-size: 15px;
     }
-    .grow { flex: 1 1 180px; }
-    .qty-input { width: 90px; }
+    .grow { flex: 1 1 160px; }
+    .qty-input { width: 82px; }
+    .price-input { width: 98px; }
     .threshold-box {
       display: flex;
       align-items: center;
@@ -97,7 +98,13 @@
       flex-wrap: wrap;
       font-size: 13px;
       color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    .value-bar {
+      font-size: 13px;
+      color: #93c5fd;
       margin-bottom: 10px;
+      font-weight: 600;
     }
     .item {
       display: flex;
@@ -120,6 +127,7 @@
     }
     .item-name { font-weight: 700; font-size: 16px; }
     .item-qty { font-size: 13px; color: #cbd5e1; margin-top: 2px; }
+    .item-sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
     .badge-low {
       display: inline-block;
       margin-left: 6px;
@@ -164,7 +172,7 @@
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <p class="sub">Saved locally in your browser • Custom low limit, out-of-stock alert & backup ready</p>
+    <p class="sub">Saved locally in your browser • Stock value, low/out alert & backup ready</p>
 
     <!-- Add Stock Form -->
     <div class="card">
@@ -172,6 +180,7 @@
         <div class="row">
           <input id="itemName" class="grow" type="text" placeholder="Item name (e.g. Sugar, Rice)" required />
           <input id="itemQty" class="qty-input" type="number" min="0" placeholder="Qty" required />
+          <input id="itemPrice" class="price-input" type="number" min="0" step="0.01" placeholder="Rate ₹" />
         </div>
         <button type="submit" class="full-btn">+ Add Stock Item</button>
       </form>
@@ -197,6 +206,7 @@
         <span id="lowCount">Low (&le;3): 0</span>
         <span id="outCount">Out (0): 0</span>
       </div>
+      <div id="totalValueEl" class="value-bar">Total Stock Value: ₹0</div>
 
       <div id="stockList"></div>
     </div>
@@ -225,6 +235,7 @@
     const addForm = document.getElementById("addForm");
     const itemNameInput = document.getElementById("itemName");
     const itemQtyInput = document.getElementById("itemQty");
+    const itemPriceInput = document.getElementById("itemPrice");
     const thresholdInput = document.getElementById("thresholdInput");
     const searchInput = document.getElementById("searchInput");
     const lowFilterBtn = document.getElementById("lowFilterBtn");
@@ -232,6 +243,7 @@
     const totalCountEl = document.getElementById("totalCount");
     const lowCountEl = document.getElementById("lowCount");
     const outCountEl = document.getElementById("outCount");
+    const totalValueEl = document.getElementById("totalValueEl");
     const stockListEl = document.getElementById("stockList");
     const backupBox = document.getElementById("backupBox");
     const exportBtn = document.getElementById("exportBtn");
@@ -243,7 +255,13 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed.map((x, idx) => ({
+          id: String(x.id || (Date.now() + idx)),
+          name: String(x.name || "").trim(),
+          qty: Math.max(0, Number(x.qty) || 0),
+          price: Math.max(0, Number(x.price) || 0)
+        })).filter(x => x.name !== "");
       } catch {
         return [];
       }
@@ -273,6 +291,11 @@
       statusMsg.textContent = text;
     }
 
+    function formatMoney(num) {
+      const n = Number(num) || 0;
+      return Number.isInteger(n) ? `₹${n}` : `₹${n.toFixed(2)}`;
+    }
+
     function isOutStock(qty) {
       return Number(qty) <= 0;
     }
@@ -288,10 +311,12 @@
       const query = searchInput.value.trim().toLowerCase();
       const outItemsCount = items.filter(i => isOutStock(i.qty)).length;
       const lowItemsCount = items.filter(i => isLowStock(i.qty)).length;
+      const totalStockValue = items.reduce((sum, i) => sum + ((Number(i.qty) || 0) * (Number(i.price) || 0)), 0);
 
       totalCountEl.textContent = `Items: ${items.length}`;
       lowCountEl.textContent = `Low (≤${lowThreshold}): ${lowItemsCount}`;
       outCountEl.textContent = `Out (0): ${outItemsCount}`;
+      totalValueEl.textContent = `Total Stock Value: ${formatMoney(totalStockValue)}`;
 
       lowFilterBtn.className = filterMode === "low" ? "btn-warning btn-sm" : "btn-secondary btn-sm";
       outFilterBtn.className = filterMode === "out" ? "btn-danger btn-sm" : "btn-secondary btn-sm";
@@ -312,7 +337,9 @@
       }
 
       filtered.forEach(item => {
-        const qtyNum = Number(item.qty);
+        const qtyNum = Number(item.qty) || 0;
+        const priceNum = Number(item.price) || 0;
+        const lineTotal = qtyNum * priceNum;
         const out = isOutStock(qtyNum);
         const low = isLowStock(qtyNum);
 
@@ -326,6 +353,10 @@
           badgeHtml = `<span class="badge-low">LOW</span>`;
         }
 
+        const priceLine = priceNum > 0
+          ? `<div class="item-sub">Rate: ${formatMoney(priceNum)} • Value: ${formatMoney(lineTotal)}</div>`
+          : `<div class="item-sub">Rate set nahi hai</div>`;
+
         div.innerHTML = `
           <div>
             <div class="item-name">
@@ -333,6 +364,7 @@
               ${badgeHtml}
             </div>
             <div class="item-qty">Stock: ${qtyNum}</div>
+            ${priceLine}
           </div>
           <div class="actions">
             <button type="button" class="btn-secondary btn-sm" onclick="changeQty('${item.id}', 1)">+1</button>
@@ -363,16 +395,21 @@
       e.preventDefault();
       const name = itemNameInput.value.trim();
       const qty = Math.max(0, parseInt(itemQtyInput.value, 10) || 0);
+      const price = Math.max(0, parseFloat(itemPriceInput.value) || 0);
       if (!name) return;
 
       const existing = items.find(i => i.name.toLowerCase() === name.toLowerCase());
       if (existing) {
         existing.qty = Number(existing.qty) + qty;
+        if (itemPriceInput.value !== "") {
+          existing.price = price;
+        }
       } else {
         items.unshift({
           id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
           name,
-          qty
+          qty,
+          price
         });
       }
 
@@ -444,7 +481,8 @@
           .map((x, idx) => ({
             id: String(x.id || (Date.now() + idx)),
             name: x.name.trim(),
-            qty: Math.max(0, parseInt(x.qty, 10) || 0)
+            qty: Math.max(0, parseInt(x.qty, 10) || 0),
+            price: Math.max(0, parseFloat(x.price) || 0)
           }));
         saveItems();
         render();
