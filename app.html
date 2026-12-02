@@ -172,7 +172,7 @@
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <p class="sub">Saved locally in your browser • Stock value, low/out alert & backup ready</p>
+    <p class="sub">Saved locally in your browser • Stock value, safe delete & backup ready</p>
 
     <!-- Add Stock Form -->
     <div class="card">
@@ -428,9 +428,17 @@
     };
 
     window.deleteItem = function(id) {
+      const target = items.find(i => i.id === id);
+      if (!target) return;
+      const ok = confirm(`Kya aap "${target.name}" ko delete karna chahte hain?`);
+      if (!ok) {
+        showMessage("Delete cancel kar diya gaya.");
+        return;
+      }
       items = items.filter(i => i.id !== id);
       saveItems();
       render();
+      showMessage(`"${target.name}" delete ho gaya.`);
     };
 
     searchInput.addEventListener("input", render);
@@ -470,13 +478,18 @@
     });
 
     importBtn.addEventListener("click", () => {
+      const rawText = backupBox.value.trim();
+      if (!rawText) {
+        showMessage("Pehle backup box mein JSON paste karein ya export karein.", true);
+        return;
+      }
       try {
-        const parsed = JSON.parse(backupBox.value.trim());
+        const parsed = JSON.parse(rawText);
         if (!Array.isArray(parsed)) {
           showMessage("Invalid backup format: list hona chahiye.", true);
           return;
         }
-        items = parsed
+        const cleaned = parsed
           .filter(x => x && typeof x.name === "string" && x.name.trim() !== "")
           .map((x, idx) => ({
             id: String(x.id || (Date.now() + idx)),
@@ -484,6 +497,14 @@
             qty: Math.max(0, parseInt(x.qty, 10) || 0),
             price: Math.max(0, parseFloat(x.price) || 0)
           }));
+
+        const ok = confirm(`Kya aap current stock ko replace karke ${cleaned.length} items restore karna chahte hain?`);
+        if (!ok) {
+          showMessage("Restore cancel kar diya gaya.");
+          return;
+        }
+
+        items = cleaned;
         saveItems();
         render();
         showMessage(`Restore safal raha (${items.length} items load hue).`);
