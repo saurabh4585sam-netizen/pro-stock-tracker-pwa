@@ -50,6 +50,21 @@
     }
     .grow { flex: 1 1 180px; }
     .qty-input { width: 90px; }
+    .threshold-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .threshold-input {
+      width: 74px;
+      padding: 6px 8px;
+      font-size: 14px;
+      text-align: center;
+    }
     button {
       padding: 10px 14px;
       border: none;
@@ -72,10 +87,14 @@
       gap: 8px;
       align-items: center;
       margin-bottom: 10px;
+      flex-wrap: wrap;
     }
+    .toolbar .search-wrap { flex: 1 1 160px; }
     .stats {
       display: flex;
       justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
       font-size: 13px;
       color: #cbd5e1;
       margin-bottom: 10px;
@@ -95,6 +114,10 @@
       border-color: #f59e0b;
       background: rgba(180, 83, 9, 0.16);
     }
+    .item.out-stock {
+      border-color: #ef4444;
+      background: rgba(220, 38, 38, 0.18);
+    }
     .item-name { font-weight: 700; font-size: 16px; }
     .item-qty { font-size: 13px; color: #cbd5e1; margin-top: 2px; }
     .badge-low {
@@ -106,6 +129,16 @@
       font-weight: 700;
       background: #f59e0b;
       color: #111827;
+    }
+    .badge-out {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #ef4444;
+      color: #ffffff;
     }
     .actions { display: flex; gap: 6px; }
     .empty {
@@ -131,7 +164,7 @@
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <p class="sub">Saved locally in your browser • Low-stock alert, search & backup ready</p>
+    <p class="sub">Saved locally in your browser • Custom low limit, out-of-stock alert & backup ready</p>
 
     <!-- Add Stock Form -->
     <div class="card">
@@ -146,14 +179,23 @@
 
     <!-- Search, Filter & Stock List -->
     <div class="card">
+      <div class="threshold-box">
+        <label for="thresholdInput">Low-stock alert threshold:</label>
+        <input id="thresholdInput" class="threshold-input" type="number" min="0" max="999" value="3" />
+      </div>
+
       <div class="toolbar">
-        <input id="searchInput" type="text" placeholder="Search item..." />
+        <div class="search-wrap">
+          <input id="searchInput" type="text" placeholder="Search item..." />
+        </div>
         <button id="lowFilterBtn" type="button" class="btn-secondary btn-sm">Low Only</button>
+        <button id="outFilterBtn" type="button" class="btn-secondary btn-sm">Out (0)</button>
       </div>
 
       <div class="stats">
         <span id="totalCount">Items: 0</span>
-        <span id="lowCount">Low stock (&le;3): 0</span>
+        <span id="lowCount">Low (&le;3): 0</span>
+        <span id="outCount">Out (0): 0</span>
       </div>
 
       <div id="stockList"></div>
@@ -173,18 +215,23 @@
 
   <script>
     const STORAGE_KEY = "pro_stock_tracker_items_v1";
-    const LOW_THRESHOLD = 3;
+    const THRESHOLD_KEY = "pro_stock_tracker_threshold_v1";
+    const DEFAULT_THRESHOLD = 3;
 
     let items = loadItems();
-    let onlyLowStock = false;
+    let lowThreshold = loadThreshold();
+    let filterMode = "all"; // "all" | "low" | "out"
 
     const addForm = document.getElementById("addForm");
     const itemNameInput = document.getElementById("itemName");
     const itemQtyInput = document.getElementById("itemQty");
+    const thresholdInput = document.getElementById("thresholdInput");
     const searchInput = document.getElementById("searchInput");
     const lowFilterBtn = document.getElementById("lowFilterBtn");
+    const outFilterBtn = document.getElementById("outFilterBtn");
     const totalCountEl = document.getElementById("totalCount");
     const lowCountEl = document.getElementById("lowCount");
+    const outCountEl = document.getElementById("outCount");
     const stockListEl = document.getElementById("stockList");
     const backupBox = document.getElementById("backupBox");
     const exportBtn = document.getElementById("exportBtn");
@@ -202,8 +249,23 @@
       }
     }
 
+    function loadThreshold() {
+      try {
+        const raw = localStorage.getItem(THRESHOLD_KEY);
+        if (raw === null || raw === "") return DEFAULT_THRESHOLD;
+        const parsed = parseInt(raw, 10);
+        return Number.isNaN(parsed) ? DEFAULT_THRESHOLD : Math.max(0, parsed);
+      } catch {
+        return DEFAULT_THRESHOLD;
+      }
+    }
+
     function saveItems() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function saveThreshold() {
+      localStorage.setItem(THRESHOLD_KEY, String(lowThreshold));
     }
 
     function showMessage(text, isError = false) {
@@ -211,18 +273,35 @@
       statusMsg.textContent = text;
     }
 
+    function isOutStock(qty) {
+      return Number(qty) <= 0;
+    }
+
+    function isLowStock(qty) {
+      const n = Number(qty);
+      return n > 0 && n <= lowThreshold;
+    }
+
     function render() {
+      thresholdInput.value = lowThreshold;
+
       const query = searchInput.value.trim().toLowerCase();
-      const lowItemsCount = items.filter(i => Number(i.qty) <= LOW_THRESHOLD).length;
+      const outItemsCount = items.filter(i => isOutStock(i.qty)).length;
+      const lowItemsCount = items.filter(i => isLowStock(i.qty)).length;
 
       totalCountEl.textContent = `Items: ${items.length}`;
-      lowCountEl.textContent = `Low stock (≤${LOW_THRESHOLD}): ${lowItemsCount}`;
-      lowFilterBtn.className = onlyLowStock ? "btn-warning btn-sm" : "btn-secondary btn-sm";
+      lowCountEl.textContent = `Low (≤${lowThreshold}): ${lowItemsCount}`;
+      outCountEl.textContent = `Out (0): ${outItemsCount}`;
+
+      lowFilterBtn.className = filterMode === "low" ? "btn-warning btn-sm" : "btn-secondary btn-sm";
+      outFilterBtn.className = filterMode === "out" ? "btn-danger btn-sm" : "btn-secondary btn-sm";
 
       const filtered = items.filter(item => {
         const matchesName = item.name.toLowerCase().includes(query);
-        const matchesLow = !onlyLowStock || Number(item.qty) <= LOW_THRESHOLD;
-        return matchesName && matchesLow;
+        if (!matchesName) return false;
+        if (filterMode === "low") return isLowStock(item.qty);
+        if (filterMode === "out") return isOutStock(item.qty);
+        return true;
       });
 
       stockListEl.innerHTML = "";
@@ -233,17 +312,27 @@
       }
 
       filtered.forEach(item => {
-        const isLow = Number(item.qty) <= LOW_THRESHOLD;
+        const qtyNum = Number(item.qty);
+        const out = isOutStock(qtyNum);
+        const low = isLowStock(qtyNum);
+
         const div = document.createElement("div");
-        div.className = `item${isLow ? " low-stock" : ""}`;
+        div.className = `item${out ? " out-stock" : low ? " low-stock" : ""}`;
+
+        let badgeHtml = "";
+        if (out) {
+          badgeHtml = `<span class="badge-out">OUT</span>`;
+        } else if (low) {
+          badgeHtml = `<span class="badge-low">LOW</span>`;
+        }
 
         div.innerHTML = `
           <div>
             <div class="item-name">
               ${escapeHtml(item.name)}
-              ${isLow ? `<span class="badge-low">LOW</span>` : ""}
+              ${badgeHtml}
             </div>
-            <div class="item-qty">Stock: ${Number(item.qty)}</div>
+            <div class="item-qty">Stock: ${qtyNum}</div>
           </div>
           <div class="actions">
             <button type="button" class="btn-secondary btn-sm" onclick="changeQty('${item.id}', 1)">+1</button>
@@ -262,6 +351,13 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
+
+    thresholdInput.addEventListener("input", () => {
+      const val = parseInt(thresholdInput.value, 10);
+      lowThreshold = Number.isNaN(val) ? DEFAULT_THRESHOLD : Math.max(0, val);
+      saveThreshold();
+      render();
+    });
 
     addForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -303,7 +399,12 @@
     searchInput.addEventListener("input", render);
 
     lowFilterBtn.addEventListener("click", () => {
-      onlyLowStock = !onlyLowStock;
+      filterMode = filterMode === "low" ? "all" : "low";
+      render();
+    });
+
+    outFilterBtn.addEventListener("click", () => {
+      filterMode = filterMode === "out" ? "all" : "out";
       render();
     });
 
