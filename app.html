@@ -78,6 +78,7 @@
     }
     button:active { transform: scale(0.98); }
     .btn-secondary { background: #334155; color: #e2e8f0; }
+    .btn-info { background: #0284c7; color: #ffffff; }
     .btn-warning { background: #b45309; }
     .btn-danger { background: #dc2626; }
     .btn-success { background: #15803d; }
@@ -148,7 +149,12 @@
       background: #ef4444;
       color: #ffffff;
     }
-    .actions { display: flex; gap: 6px; }
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
     .empty {
       text-align: center;
       color: #94a3b8;
@@ -172,7 +178,7 @@
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <p class="sub">Saved locally in your browser • Stock value, safe delete & backup ready</p>
+    <p class="sub">Saved locally in your browser • Edit stock & rate, value & backup ready</p>
 
     <!-- Add Stock Form -->
     <div class="card">
@@ -369,6 +375,7 @@
           <div class="actions">
             <button type="button" class="btn-secondary btn-sm" onclick="changeQty('${item.id}', 1)">+1</button>
             <button type="button" class="btn-secondary btn-sm" onclick="changeQty('${item.id}', -1)">-1</button>
+            <button type="button" class="btn-info btn-sm" onclick="editItem('${item.id}')">Edit</button>
             <button type="button" class="btn-danger btn-sm" onclick="deleteItem('${item.id}')">X</button>
           </div>
         `;
@@ -425,6 +432,31 @@
       target.qty = Math.max(0, Number(target.qty) + delta);
       saveItems();
       render();
+    };
+
+    window.editItem = function(id) {
+      const target = items.find(i => i.id === id);
+      if (!target) return;
+
+      const nextQtyRaw = prompt(`"${target.name}" ki nayi Stock Qty likhein:`, String(Number(target.qty) || 0));
+      if (nextQtyRaw === null) return;
+
+      const nextPriceRaw = prompt(`"${target.name}" ka naya Rate (₹) likhein:`, String(Number(target.price) || 0));
+      if (nextPriceRaw === null) return;
+
+      const nextQty = parseInt(nextQtyRaw, 10);
+      const nextPrice = parseFloat(nextPriceRaw);
+
+      if (Number.isNaN(nextQty) || nextQty < 0 || Number.isNaN(nextPrice) || nextPrice < 0) {
+        showMessage("Sahi positive number likhein (Qty aur Rate ke liye).", true);
+        return;
+      }
+
+      target.qty = nextQty;
+      target.price = nextPrice;
+      saveItems();
+      render();
+      showMessage(`"${target.name}" update ho gaya (Qty: ${nextQty}, Rate: ${formatMoney(nextPrice)}).`);
     };
 
     window.deleteItem = function(id) {
