@@ -102,6 +102,11 @@
       margin-bottom: 6px;
     }
     .value-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
       font-size: 13px;
       color: #93c5fd;
       margin-bottom: 10px;
@@ -178,7 +183,7 @@
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <p class="sub">Saved locally in your browser • Edit stock & rate, value & backup ready</p>
+    <p class="sub">Saved locally in your browser • Alert list copy, edit, value & backup ready</p>
 
     <!-- Add Stock Form -->
     <div class="card">
@@ -212,7 +217,10 @@
         <span id="lowCount">Low (&le;3): 0</span>
         <span id="outCount">Out (0): 0</span>
       </div>
-      <div id="totalValueEl" class="value-bar">Total Stock Value: ₹0</div>
+      <div class="value-bar">
+        <span id="totalValueEl">Total Stock Value: ₹0</span>
+        <button id="copyAlertsBtn" type="button" class="btn-secondary btn-sm">Copy Low/Out List</button>
+      </div>
 
       <div id="stockList"></div>
     </div>
@@ -250,6 +258,7 @@
     const lowCountEl = document.getElementById("lowCount");
     const outCountEl = document.getElementById("outCount");
     const totalValueEl = document.getElementById("totalValueEl");
+    const copyAlertsBtn = document.getElementById("copyAlertsBtn");
     const stockListEl = document.getElementById("stockList");
     const backupBox = document.getElementById("backupBox");
     const exportBtn = document.getElementById("exportBtn");
@@ -472,6 +481,29 @@
       render();
       showMessage(`"${target.name}" delete ho gaya.`);
     };
+
+    copyAlertsBtn.addEventListener("click", async () => {
+      const alertItems = items.filter(i => isOutStock(i.qty) || isLowStock(i.qty));
+      if (alertItems.length === 0) {
+        showMessage("Abhi koi Low ya Out stock item nahi hai.");
+        return;
+      }
+
+      const lines = alertItems.map(i => {
+        const qtyNum = Number(i.qty) || 0;
+        const status = isOutStock(qtyNum) ? "OUT" : "LOW";
+        return `• ${i.name} — ${status} (Stock: ${qtyNum})`;
+      });
+      const summaryText = `Stock Alert List:\n${lines.join("\n")}`;
+
+      try {
+        await navigator.clipboard.writeText(summaryText);
+        showMessage(`Alert list copy ho gayi (${alertItems.length} items).`);
+      } catch {
+        backupBox.value = summaryText;
+        showMessage(`Alert list neeche box mein aa gayi (${alertItems.length} items).`);
+      }
+    });
 
     searchInput.addEventListener("input", render);
 
