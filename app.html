@@ -183,7 +183,7 @@
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <p class="sub">Saved locally in your browser • Alert list copy, edit, value & backup ready</p>
+    <p class="sub">Saved locally in your browser • Total units, reset filter, edit & backup ready</p>
 
     <!-- Add Stock Form -->
     <div class="card">
@@ -210,10 +210,11 @@
         </div>
         <button id="lowFilterBtn" type="button" class="btn-secondary btn-sm">Low Only</button>
         <button id="outFilterBtn" type="button" class="btn-secondary btn-sm">Out (0)</button>
+        <button id="resetFilterBtn" type="button" class="btn-secondary btn-sm">Reset</button>
       </div>
 
       <div class="stats">
-        <span id="totalCount">Items: 0</span>
+        <span id="totalCount">Items: 0 • Units: 0</span>
         <span id="lowCount">Low (&le;3): 0</span>
         <span id="outCount">Out (0): 0</span>
       </div>
@@ -254,6 +255,7 @@
     const searchInput = document.getElementById("searchInput");
     const lowFilterBtn = document.getElementById("lowFilterBtn");
     const outFilterBtn = document.getElementById("outFilterBtn");
+    const resetFilterBtn = document.getElementById("resetFilterBtn");
     const totalCountEl = document.getElementById("totalCount");
     const lowCountEl = document.getElementById("lowCount");
     const outCountEl = document.getElementById("outCount");
@@ -324,11 +326,12 @@
       thresholdInput.value = lowThreshold;
 
       const query = searchInput.value.trim().toLowerCase();
+      const totalUnits = items.reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
       const outItemsCount = items.filter(i => isOutStock(i.qty)).length;
       const lowItemsCount = items.filter(i => isLowStock(i.qty)).length;
       const totalStockValue = items.reduce((sum, i) => sum + ((Number(i.qty) || 0) * (Number(i.price) || 0)), 0);
 
-      totalCountEl.textContent = `Items: ${items.length}`;
+      totalCountEl.textContent = `Items: ${items.length} • Units: ${totalUnits}`;
       lowCountEl.textContent = `Low (≤${lowThreshold}): ${lowItemsCount}`;
       outCountEl.textContent = `Out (0): ${outItemsCount}`;
       totalValueEl.textContent = `Total Stock Value: ${formatMoney(totalStockValue)}`;
@@ -514,6 +517,12 @@
 
     outFilterBtn.addEventListener("click", () => {
       filterMode = filterMode === "out" ? "all" : "out";
+      render();
+    });
+
+    resetFilterBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      filterMode = "all";
       render();
     });
 
