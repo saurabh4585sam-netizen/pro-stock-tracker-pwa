@@ -39,24 +39,6 @@
       gap: 8px;
       flex-wrap: wrap;
     }
-    .backup-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .backup-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: #e2e8f0;
-    }
-    .backup-panel {
-      margin-top: 10px;
-    }
-    .is-hidden {
-      display: none;
-    }
     input, textarea {
       width: 100%;
       padding: 10px 12px;
@@ -246,19 +228,13 @@
 
     <!-- Backup & Restore -->
     <div class="card">
-      <div class="backup-header">
-        <span class="backup-title">Backup &amp; Restore</span>
-        <button id="toggleBackupBtn" type="button" class="btn-secondary btn-sm">Show Backup</button>
+      <div class="row">
+        <button id="exportBtn" type="button" class="btn-success btn-sm">Copy Backup</button>
+        <button id="downloadBtn" type="button" class="btn-secondary btn-sm">Download JSON</button>
+        <button id="importBtn" type="button" class="btn-warning btn-sm">Restore Backup</button>
       </div>
-      <div id="backupPanel" class="backup-panel is-hidden">
-        <div class="row">
-          <button id="exportBtn" type="button" class="btn-success btn-sm">Copy Backup</button>
-          <button id="downloadBtn" type="button" class="btn-secondary btn-sm">Download JSON</button>
-          <button id="importBtn" type="button" class="btn-warning btn-sm">Restore Backup</button>
-        </div>
-        <textarea id="backupBox" placeholder="Backup JSON yahan dikhega ya restore karne ke liye backup JSON yahan paste karein..."></textarea>
-        <div id="statusMsg" class="msg"></div>
-      </div>
+      <textarea id="backupBox" placeholder="Backup JSON yahan dikhega ya restore karne ke liye backup JSON yahan paste karein..."></textarea>
+      <div id="statusMsg" class="msg"></div>
     </div>
   </div>
 
@@ -269,7 +245,7 @@
 
     let items = loadItems();
     let lowThreshold = loadThreshold();
-    let filterMode = "all";
+    let filterMode = "all"; // "all" | "low" | "out"
 
     const addForm = document.getElementById("addForm");
     const itemNameInput = document.getElementById("itemName");
@@ -286,8 +262,6 @@
     const totalValueEl = document.getElementById("totalValueEl");
     const copyAlertsBtn = document.getElementById("copyAlertsBtn");
     const stockListEl = document.getElementById("stockList");
-    const toggleBackupBtn = document.getElementById("toggleBackupBtn");
-    const backupPanel = document.getElementById("backupPanel");
     const backupBox = document.getElementById("backupBox");
     const exportBtn = document.getElementById("exportBtn");
     const downloadBtn = document.getElementById("downloadBtn");
@@ -523,8 +497,10 @@
         const priceNum = Number(i.price) || 0;
         const lineTotal = qtyNum * priceNum;
         const status = isOutStock(qtyNum) ? "OUT" : "LOW";
-        const rateText = priceNum > 0 ? ` • Rate: ${formatMoney(priceNum)} • Value: ${formatMoney(lineTotal)}` : "";
-        return `• ${i.name} — ${status} (Stock: ${qtyNum}${rateText})`;
+        const moneyPart = priceNum > 0
+          ? ` | Rate: ${formatMoney(priceNum)} | Value: ${formatMoney(lineTotal)}`
+          : "";
+        return `• ${i.name} — ${status} (Stock: ${qtyNum}${moneyPart})`;
       });
       const summaryText = `Stock Alert List:\n${lines.join("\n")}`;
 
@@ -532,8 +508,6 @@
         await navigator.clipboard.writeText(summaryText);
         showMessage(`Alert list copy ho gayi (${alertItems.length} items).`);
       } catch {
-        backupPanel.classList.remove("is-hidden");
-        toggleBackupBtn.textContent = "Hide Backup";
         backupBox.value = summaryText;
         showMessage(`Alert list neeche box mein aa gayi (${alertItems.length} items).`);
       }
@@ -555,11 +529,6 @@
       searchInput.value = "";
       filterMode = "all";
       render();
-    });
-
-    toggleBackupBtn.addEventListener("click", () => {
-      const hidden = backupPanel.classList.toggle("is-hidden");
-      toggleBackupBtn.textContent = hidden ? "Show Backup" : "Hide Backup";
     });
 
     exportBtn.addEventListener("click", async () => {
@@ -603,4 +572,32 @@
           .map((x, idx) => ({
             id: String(x.id || (Date.now() + idx)),
             name: x.name.trim(),
-            qty: M
+            qty: Math.max(0, parseInt(x.qty, 10) || 0),
+            price: Math.max(0, parseFloat(x.price) || 0)
+          }));
+
+        const ok = confirm(`Kya aap current stock ko replace karke ${cleaned.length} items restore karna chahte hain?`);
+        if (!ok) {
+          showMessage("Restore cancel kar diya gaya.");
+          return;
+        }
+
+        items = cleaned;
+        saveItems();
+        render();
+        showMessage(`Restore safal raha (${items.length} items load hue).`);
+      } catch {
+        showMessage("Sahi JSON paste karein tab Restore dabayein.", true);
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
