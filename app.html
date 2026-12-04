@@ -52,10 +52,8 @@
       color: #e2e8f0;
     }
     .backup-panel {
-      margin-top: 10px;
-    }
-    .backup-panel.hidden {
       display: none;
+      margin-top: 10px;
     }
     input, textarea {
       width: 100%;
@@ -248,9 +246,9 @@
     <div class="card">
       <div class="backup-header">
         <span class="backup-title">Backup &amp; Restore</span>
-        <button id="toggleBackupBtn" type="button" class="btn-secondary btn-sm">Show Backup</button>
+        <button id="toggleBackupBtn" type="button" class="btn-secondary btn-sm" onclick="toggleBackupSection()">Show Backup</button>
       </div>
-      <div id="backupPanel" class="backup-panel hidden">
+      <div id="backupPanel" class="backup-panel">
         <div class="row">
           <button id="exportBtn" type="button" class="btn-success btn-sm">Copy Backup</button>
           <button id="downloadBtn" type="button" class="btn-secondary btn-sm">Download JSON</button>
@@ -337,14 +335,13 @@
 
     function setBackupPanelState(open) {
       isBackupOpen = Boolean(open);
-      if (isBackupOpen) {
-        backupPanel.classList.remove("hidden");
-        toggleBackupBtn.textContent = "Hide Backup";
-      } else {
-        backupPanel.classList.add("hidden");
-        toggleBackupBtn.textContent = "Show Backup";
-      }
+      backupPanel.style.display = isBackupOpen ? "block" : "none";
+      toggleBackupBtn.textContent = isBackupOpen ? "Hide Backup" : "Show Backup";
     }
+
+    window.toggleBackupSection = function() {
+      setBackupPanelState(!isBackupOpen);
+    };
 
     function formatMoney(num) {
       const n = Number(num) || 0;
@@ -440,10 +437,6 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
-
-    toggleBackupBtn.addEventListener("click", () => {
-      setBackupPanelState(!isBackupOpen);
-    });
 
     thresholdInput.addEventListener("input", () => {
       const val = parseInt(thresholdInput.value, 10);
@@ -610,4 +603,6 @@
         return;
       }
       try {
-        
+        const parsed = JSON.parse(rawText);
+        if (!Array.isArray(parsed)) {
+          showMessage("Invalid backup form
