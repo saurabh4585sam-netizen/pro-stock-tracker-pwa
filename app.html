@@ -54,7 +54,7 @@
     .backup-panel {
       margin-top: 10px;
     }
-    .hidden {
+    .backup-panel.hidden {
       display: none;
     }
     input, textarea {
@@ -335,10 +335,15 @@
       statusMsg.textContent = text;
     }
 
-    function openBackupPanel() {
-      isBackupOpen = true;
-      backupPanel.classList.remove("hidden");
-      toggleBackupBtn.textContent = "Hide Backup";
+    function setBackupPanelState(open) {
+      isBackupOpen = Boolean(open);
+      if (isBackupOpen) {
+        backupPanel.classList.remove("hidden");
+        toggleBackupBtn.textContent = "Hide Backup";
+      } else {
+        backupPanel.classList.add("hidden");
+        toggleBackupBtn.textContent = "Show Backup";
+      }
     }
 
     function formatMoney(num) {
@@ -437,9 +442,7 @@
     }
 
     toggleBackupBtn.addEventListener("click", () => {
-      isBackupOpen = !isBackupOpen;
-      backupPanel.classList.toggle("hidden", !isBackupOpen);
-      toggleBackupBtn.textContent = isBackupOpen ? "Hide Backup" : "Show Backup";
+      setBackupPanelState(!isBackupOpen);
     });
 
     thresholdInput.addEventListener("input", () => {
@@ -499,7 +502,7 @@
       const nextPrice = parseFloat(nextPriceRaw);
 
       if (Number.isNaN(nextQty) || nextQty < 0 || Number.isNaN(nextPrice) || nextPrice < 0) {
-        openBackupPanel();
+        setBackupPanelState(true);
         showMessage("Sahi positive number likhein (Qty aur Rate ke liye).", true);
         return;
       }
@@ -508,7 +511,7 @@
       target.price = nextPrice;
       saveItems();
       render();
-      openBackupPanel();
+      setBackupPanelState(true);
       showMessage(`"${target.name}" update ho gaya (Qty: ${nextQty}, Rate: ${formatMoney(nextPrice)}).`);
     };
 
@@ -517,21 +520,21 @@
       if (!target) return;
       const ok = confirm(`Kya aap "${target.name}" ko delete karna chahte hain?`);
       if (!ok) {
-        openBackupPanel();
+        setBackupPanelState(true);
         showMessage("Delete cancel kar diya gaya.");
         return;
       }
       items = items.filter(i => i.id !== id);
       saveItems();
       render();
-      openBackupPanel();
+      setBackupPanelState(true);
       showMessage(`"${target.name}" delete ho gaya.`);
     };
 
     copyAlertsBtn.addEventListener("click", async () => {
       const alertItems = items.filter(i => isOutStock(i.qty) || isLowStock(i.qty));
       if (alertItems.length === 0) {
-        openBackupPanel();
+        setBackupPanelState(true);
         showMessage("Abhi koi Low ya Out stock item nahi hai.");
         return;
       }
@@ -552,7 +555,7 @@
         await navigator.clipboard.writeText(summaryText);
         showMessage(`Alert list copy ho gayi (${alertItems.length} items).`);
       } catch {
-        openBackupPanel();
+        setBackupPanelState(true);
         backupBox.value = summaryText;
         showMessage(`Alert list neeche box mein aa gayi (${alertItems.length} items).`);
       }
@@ -607,6 +610,4 @@
         return;
       }
       try {
-        const parsed = JSON.parse(rawText);
-        if (!Array.isArray(parsed)) {
-          showMess
+        
