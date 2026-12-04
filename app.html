@@ -183,7 +183,7 @@
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <p class="sub">Saved locally in your browser • Total units, reset filter, edit & backup ready</p>
+    <p class="sub">Saved locally in your browser • Alert value, total units, edit & backup ready</p>
 
     <!-- Add Stock Form -->
     <div class="card">
@@ -494,8 +494,13 @@
 
       const lines = alertItems.map(i => {
         const qtyNum = Number(i.qty) || 0;
+        const priceNum = Number(i.price) || 0;
+        const lineTotal = qtyNum * priceNum;
         const status = isOutStock(qtyNum) ? "OUT" : "LOW";
-        return `• ${i.name} — ${status} (Stock: ${qtyNum})`;
+        const moneyPart = priceNum > 0
+          ? ` | Rate: ${formatMoney(priceNum)} | Value: ${formatMoney(lineTotal)}`
+          : "";
+        return `• ${i.name} — ${status} (Stock: ${qtyNum}${moneyPart})`;
       });
       const summaryText = `Stock Alert List:\n${lines.join("\n")}`;
 
