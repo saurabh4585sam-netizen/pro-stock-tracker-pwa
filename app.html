@@ -39,6 +39,24 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    .backup-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .backup-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+    .backup-panel {
+      margin-top: 10px;
+    }
+    .hidden {
+      display: none;
+    }
     input, textarea {
       width: 100%;
       padding: 10px 12px;
@@ -183,7 +201,7 @@
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <p class="sub">Saved locally in your browser • Alert value, total units, edit & backup ready</p>
+    <p class="sub">Saved locally in your browser • Backup toggle, alert value, units & edit ready</p>
 
     <!-- Add Stock Form -->
     <div class="card">
@@ -228,13 +246,19 @@
 
     <!-- Backup & Restore -->
     <div class="card">
-      <div class="row">
-        <button id="exportBtn" type="button" class="btn-success btn-sm">Copy Backup</button>
-        <button id="downloadBtn" type="button" class="btn-secondary btn-sm">Download JSON</button>
-        <button id="importBtn" type="button" class="btn-warning btn-sm">Restore Backup</button>
+      <div class="backup-header">
+        <span class="backup-title">Backup &amp; Restore</span>
+        <button id="toggleBackupBtn" type="button" class="btn-secondary btn-sm">Show Backup</button>
       </div>
-      <textarea id="backupBox" placeholder="Backup JSON yahan dikhega ya restore karne ke liye backup JSON yahan paste karein..."></textarea>
-      <div id="statusMsg" class="msg"></div>
+      <div id="backupPanel" class="backup-panel hidden">
+        <div class="row">
+          <button id="exportBtn" type="button" class="btn-success btn-sm">Copy Backup</button>
+          <button id="downloadBtn" type="button" class="btn-secondary btn-sm">Download JSON</button>
+          <button id="importBtn" type="button" class="btn-warning btn-sm">Restore Backup</button>
+        </div>
+        <textarea id="backupBox" placeholder="Backup JSON yahan dikhega ya restore karne ke liye backup JSON yahan paste karein..."></textarea>
+        <div id="statusMsg" class="msg"></div>
+      </div>
     </div>
   </div>
 
@@ -246,6 +270,7 @@
     let items = loadItems();
     let lowThreshold = loadThreshold();
     let filterMode = "all"; // "all" | "low" | "out"
+    let isBackupOpen = false;
 
     const addForm = document.getElementById("addForm");
     const itemNameInput = document.getElementById("itemName");
@@ -262,6 +287,8 @@
     const totalValueEl = document.getElementById("totalValueEl");
     const copyAlertsBtn = document.getElementById("copyAlertsBtn");
     const stockListEl = document.getElementById("stockList");
+    const toggleBackupBtn = document.getElementById("toggleBackupBtn");
+    const backupPanel = document.getElementById("backupPanel");
     const backupBox = document.getElementById("backupBox");
     const exportBtn = document.getElementById("exportBtn");
     const downloadBtn = document.getElementById("downloadBtn");
@@ -306,6 +333,12 @@
     function showMessage(text, isError = false) {
       statusMsg.style.color = isError ? "#fca5a5" : "#86efac";
       statusMsg.textContent = text;
+    }
+
+    function openBackupPanel() {
+      isBackupOpen = true;
+      backupPanel.classList.remove("hidden");
+      toggleBackupBtn.textContent = "Hide Backup";
     }
 
     function formatMoney(num) {
@@ -403,6 +436,12 @@
         .replace(/"/g, "&quot;");
     }
 
+    toggleBackupBtn.addEventListener("click", () => {
+      isBackupOpen = !isBackupOpen;
+      backupPanel.classList.toggle("hidden", !isBackupOpen);
+      toggleBackupBtn.textContent = isBackupOpen ? "Hide Backup" : "Show Backup";
+    });
+
     thresholdInput.addEventListener("input", () => {
       const val = parseInt(thresholdInput.value, 10);
       lowThreshold = Number.isNaN(val) ? DEFAULT_THRESHOLD : Math.max(0, val);
@@ -460,6 +499,7 @@
       const nextPrice = parseFloat(nextPriceRaw);
 
       if (Number.isNaN(nextQty) || nextQty < 0 || Number.isNaN(nextPrice) || nextPrice < 0) {
+        openBackupPanel();
         showMessage("Sahi positive number likhein (Qty aur Rate ke liye).", true);
         return;
       }
@@ -468,6 +508,7 @@
       target.price = nextPrice;
       saveItems();
       render();
+      openBackupPanel();
       showMessage(`"${target.name}" update ho gaya (Qty: ${nextQty}, Rate: ${formatMoney(nextPrice)}).`);
     };
 
@@ -476,18 +517,21 @@
       if (!target) return;
       const ok = confirm(`Kya aap "${target.name}" ko delete karna chahte hain?`);
       if (!ok) {
+        openBackupPanel();
         showMessage("Delete cancel kar diya gaya.");
         return;
       }
       items = items.filter(i => i.id !== id);
       saveItems();
       render();
+      openBackupPanel();
       showMessage(`"${target.name}" delete ho gaya.`);
     };
 
     copyAlertsBtn.addEventListener("click", async () => {
       const alertItems = items.filter(i => isOutStock(i.qty) || isLowStock(i.qty));
       if (alertItems.length === 0) {
+        openBackupPanel();
         showMessage("Abhi koi Low ya Out stock item nahi hai.");
         return;
       }
@@ -508,6 +552,7 @@
         await navigator.clipboard.writeText(summaryText);
         showMessage(`Alert list copy ho gayi (${alertItems.length} items).`);
       } catch {
+        openBackupPanel();
         backupBox.value = summaryText;
         showMessage(`Alert list neeche box mein aa gayi (${alertItems.length} items).`);
       }
@@ -564,40 +609,4 @@
       try {
         const parsed = JSON.parse(rawText);
         if (!Array.isArray(parsed)) {
-          showMessage("Invalid backup format: list hona chahiye.", true);
-          return;
-        }
-        const cleaned = parsed
-          .filter(x => x && typeof x.name === "string" && x.name.trim() !== "")
-          .map((x, idx) => ({
-            id: String(x.id || (Date.now() + idx)),
-            name: x.name.trim(),
-            qty: Math.max(0, parseInt(x.qty, 10) || 0),
-            price: Math.max(0, parseFloat(x.price) || 0)
-          }));
-
-        const ok = confirm(`Kya aap current stock ko replace karke ${cleaned.length} items restore karna chahte hain?`);
-        if (!ok) {
-          showMessage("Restore cancel kar diya gaya.");
-          return;
-        }
-
-        items = cleaned;
-        saveItems();
-        render();
-        showMessage(`Restore safal raha (${items.length} items load hue).`);
-      } catch {
-        showMessage("Sahi JSON paste karein tab Restore dabayein.", true);
-      }
-    });
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
-      });
-    }
-
-    render();
-  </script>
-</body>
-</html>
+          showMess
