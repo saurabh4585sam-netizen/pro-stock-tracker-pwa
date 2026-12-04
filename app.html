@@ -51,9 +51,11 @@
       font-weight: 700;
       color: #e2e8f0;
     }
-    #backupPanel {
-      display: none;
+    .backup-panel {
       margin-top: 10px;
+    }
+    .is-hidden {
+      display: none;
     }
     input, textarea {
       width: 100%;
@@ -199,7 +201,7 @@
 <body>
   <div class="container">
     <h1>Pro Stock Tracker</h1>
-    <p class="sub">Saved locally in your browser • Backup toggle, alert value, units & edit ready</p>
+    <p class="sub">Saved locally in your browser • Total units, reset filter, edit & backup ready</p>
 
     <!-- Add Stock Form -->
     <div class="card">
@@ -209,7 +211,7 @@
           <input id="itemQty" class="qty-input" type="number" min="0" placeholder="Qty" required />
           <input id="itemPrice" class="price-input" type="number" min="0" step="0.01" placeholder="Rate ₹" />
         </div>
-        <button id="addStockBtn" type="submit" class="full-btn">+ Add Stock Item</button>
+        <button type="submit" class="full-btn">+ Add Stock Item</button>
       </form>
     </div>
 
@@ -248,7 +250,7 @@
         <span class="backup-title">Backup &amp; Restore</span>
         <button id="toggleBackupBtn" type="button" class="btn-secondary btn-sm">Show Backup</button>
       </div>
-      <div id="backupPanel">
+      <div id="backupPanel" class="backup-panel is-hidden">
         <div class="row">
           <button id="exportBtn" type="button" class="btn-success btn-sm">Copy Backup</button>
           <button id="downloadBtn" type="button" class="btn-secondary btn-sm">Download JSON</button>
@@ -330,16 +332,6 @@
     function showMessage(text, isError = false) {
       statusMsg.style.color = isError ? "#fca5a5" : "#86efac";
       statusMsg.textContent = text;
-    }
-
-    function setBackupOpen(open) {
-      if (open) {
-        backupPanel.style.display = "block";
-        toggleBackupBtn.textContent = "Hide Backup";
-      } else {
-        backupPanel.style.display = "none";
-        toggleBackupBtn.textContent = "Show Backup";
-      }
     }
 
     function formatMoney(num) {
@@ -437,8 +429,15 @@
         .replace(/"/g, "&quot;");
     }
 
-    function handleAddItem(e) {
-      if (e) e.preventDefault();
+    thresholdInput.addEventListener("input", () => {
+      const val = parseInt(thresholdInput.value, 10);
+      lowThreshold = Number.isNaN(val) ? DEFAULT_THRESHOLD : Math.max(0, val);
+      saveThreshold();
+      render();
+    });
+
+    addForm.addEventListener("submit", (e) => {
+      e.preventDefault();
       const name = itemNameInput.value.trim();
       const qty = Math.max(0, parseInt(itemQtyInput.value, 10) || 0);
       const price = Math.max(0, parseFloat(itemPriceInput.value) || 0);
@@ -463,20 +462,6 @@
       render();
       addForm.reset();
       itemNameInput.focus();
-    }
-
-    addForm.addEventListener("submit", handleAddItem);
-
-    toggleBackupBtn.addEventListener("click", () => {
-      const isCurrentlyOpen = backupPanel.style.display === "block";
-      setBackupOpen(!isCurrentlyOpen);
-    });
-
-    thresholdInput.addEventListener("input", () => {
-      const val = parseInt(thresholdInput.value, 10);
-      lowThreshold = Number.isNaN(val) ? DEFAULT_THRESHOLD : Math.max(0, val);
-      saveThreshold();
-      render();
     });
 
     window.changeQty = function(id, delta) {
@@ -501,7 +486,6 @@
       const nextPrice = parseFloat(nextPriceRaw);
 
       if (Number.isNaN(nextQty) || nextQty < 0 || Number.isNaN(nextPrice) || nextPrice < 0) {
-        setBackupOpen(true);
         showMessage("Sahi positive number likhein (Qty aur Rate ke liye).", true);
         return;
       }
@@ -510,7 +494,6 @@
       target.price = nextPrice;
       saveItems();
       render();
-      setBackupOpen(true);
       showMessage(`"${target.name}" update ho gaya (Qty: ${nextQty}, Rate: ${formatMoney(nextPrice)}).`);
     };
 
@@ -519,21 +502,18 @@
       if (!target) return;
       const ok = confirm(`Kya aap "${target.name}" ko delete karna chahte hain?`);
       if (!ok) {
-        setBackupOpen(true);
         showMessage("Delete cancel kar diya gaya.");
         return;
       }
       items = items.filter(i => i.id !== id);
       saveItems();
       render();
-      setBackupOpen(true);
       showMessage(`"${target.name}" delete ho gaya.`);
     };
 
     copyAlertsBtn.addEventListener("click", async () => {
       const alertItems = items.filter(i => isOutStock(i.qty) || isLowStock(i.qty));
       if (alertItems.length === 0) {
-        setBackupOpen(true);
         showMessage("Abhi koi Low ya Out stock item nahi hai.");
         return;
       }
@@ -543,10 +523,8 @@
         const priceNum = Number(i.price) || 0;
         const lineTotal = qtyNum * priceNum;
         const status = isOutStock(qtyNum) ? "OUT" : "LOW";
-        const moneyPart = priceNum > 0
-          ? ` | Rate: ${formatMoney(priceNum)} | Value: ${formatMoney(lineTotal)}`
-          : "";
-        return `• ${i.name} — ${status} (Stock: ${qtyNum}${moneyPart})`;
+        const rateText = priceNum > 0 ? ` • Rate: ${formatMoney(priceNum)} • Value: ${formatMoney(lineTotal)}` : "";
+        return `• ${i.name} — ${status} (Stock: ${qtyNum}${rateText})`;
       });
       const summaryText = `Stock Alert List:\n${lines.join("\n")}`;
 
@@ -554,7 +532,8 @@
         await navigator.clipboard.writeText(summaryText);
         showMessage(`Alert list copy ho gayi (${alertItems.length} items).`);
       } catch {
-        setBackupOpen(true);
+        backupPanel.classList.remove("is-hidden");
+        toggleBackupBtn.textContent = "Hide Backup";
         backupBox.value = summaryText;
         showMessage(`Alert list neeche box mein aa gayi (${alertItems.length} items).`);
       }
@@ -576,6 +555,11 @@
       searchInput.value = "";
       filterMode = "all";
       render();
+    });
+
+    toggleBackupBtn.addEventListener("click", () => {
+      const hidden = backupPanel.classList.toggle("is-hidden");
+      toggleBackupBtn.textContent = hidden ? "Show Backup" : "Hide Backup";
     });
 
     exportBtn.addEventListener("click", async () => {
@@ -611,4 +595,12 @@
       try {
         const parsed = JSON.parse(rawText);
         if (!Array.isArray(parsed)) {
-     
+          showMessage("Invalid backup format: list hona chahiye.", true);
+          return;
+        }
+        const cleaned = parsed
+          .filter(x => x && typeof x.name === "string" && x.name.trim() !== "")
+          .map((x, idx) => ({
+            id: String(x.id || (Date.now() + idx)),
+            name: x.name.trim(),
+            qty: M
