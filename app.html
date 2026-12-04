@@ -51,7 +51,7 @@
       font-weight: 700;
       color: #e2e8f0;
     }
-    .backup-panel {
+    #backupPanel {
       display: none;
       margin-top: 10px;
     }
@@ -248,7 +248,7 @@
         <span class="backup-title">Backup &amp; Restore</span>
         <button id="toggleBackupBtn" type="button" class="btn-secondary btn-sm" onclick="toggleBackupSection()">Show Backup</button>
       </div>
-      <div id="backupPanel" class="backup-panel">
+      <div id="backupPanel">
         <div class="row">
           <button id="exportBtn" type="button" class="btn-success btn-sm">Copy Backup</button>
           <button id="downloadBtn" type="button" class="btn-secondary btn-sm">Download JSON</button>
@@ -268,7 +268,6 @@
     let items = loadItems();
     let lowThreshold = loadThreshold();
     let filterMode = "all"; // "all" | "low" | "out"
-    let isBackupOpen = false;
 
     const addForm = document.getElementById("addForm");
     const itemNameInput = document.getElementById("itemName");
@@ -333,14 +332,22 @@
       statusMsg.textContent = text;
     }
 
-    function setBackupPanelState(open) {
-      isBackupOpen = Boolean(open);
-      backupPanel.style.display = isBackupOpen ? "block" : "none";
-      toggleBackupBtn.textContent = isBackupOpen ? "Hide Backup" : "Show Backup";
+    function openBackupPanel() {
+      backupPanel.style.display = "block";
+      toggleBackupBtn.textContent = "Hide Backup";
     }
 
     window.toggleBackupSection = function() {
-      setBackupPanelState(!isBackupOpen);
+      const panel = document.getElementById("backupPanel");
+      const btn = document.getElementById("toggleBackupBtn");
+      const currentlyHidden = panel.style.display === "none" || getComputedStyle(panel).display === "none";
+      if (currentlyHidden) {
+        panel.style.display = "block";
+        btn.textContent = "Hide Backup";
+      } else {
+        panel.style.display = "none";
+        btn.textContent = "Show Backup";
+      }
     };
 
     function formatMoney(num) {
@@ -495,7 +502,7 @@
       const nextPrice = parseFloat(nextPriceRaw);
 
       if (Number.isNaN(nextQty) || nextQty < 0 || Number.isNaN(nextPrice) || nextPrice < 0) {
-        setBackupPanelState(true);
+        openBackupPanel();
         showMessage("Sahi positive number likhein (Qty aur Rate ke liye).", true);
         return;
       }
@@ -504,7 +511,7 @@
       target.price = nextPrice;
       saveItems();
       render();
-      setBackupPanelState(true);
+      openBackupPanel();
       showMessage(`"${target.name}" update ho gaya (Qty: ${nextQty}, Rate: ${formatMoney(nextPrice)}).`);
     };
 
@@ -513,21 +520,21 @@
       if (!target) return;
       const ok = confirm(`Kya aap "${target.name}" ko delete karna chahte hain?`);
       if (!ok) {
-        setBackupPanelState(true);
+        openBackupPanel();
         showMessage("Delete cancel kar diya gaya.");
         return;
       }
       items = items.filter(i => i.id !== id);
       saveItems();
       render();
-      setBackupPanelState(true);
+      openBackupPanel();
       showMessage(`"${target.name}" delete ho gaya.`);
     };
 
     copyAlertsBtn.addEventListener("click", async () => {
       const alertItems = items.filter(i => isOutStock(i.qty) || isLowStock(i.qty));
       if (alertItems.length === 0) {
-        setBackupPanelState(true);
+        openBackupPanel();
         showMessage("Abhi koi Low ya Out stock item nahi hai.");
         return;
       }
@@ -548,7 +555,7 @@
         await navigator.clipboard.writeText(summaryText);
         showMessage(`Alert list copy ho gayi (${alertItems.length} items).`);
       } catch {
-        setBackupPanelState(true);
+        openBackupPanel();
         backupBox.value = summaryText;
         showMessage(`Alert list neeche box mein aa gayi (${alertItems.length} items).`);
       }
@@ -599,10 +606,4 @@
     importBtn.addEventListener("click", () => {
       const rawText = backupBox.value.trim();
       if (!rawText) {
-        showMessage("Pehle backup box mein JSON paste karein ya export karein.", true);
-        return;
-      }
-      try {
-        const parsed = JSON.parse(rawText);
-        if (!Array.isArray(parsed)) {
-          showMessage("Invalid backup form
+        showMessage("Pehle backup box mein JSON 
