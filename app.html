@@ -492,6 +492,11 @@
         return;
       }
 
+      const alertTotalValue = alertItems.reduce(
+        (sum, i) => sum + ((Number(i.qty) || 0) * (Number(i.price) || 0)),
+        0
+      );
+
       const lines = alertItems.map(i => {
         const qtyNum = Number(i.qty) || 0;
         const priceNum = Number(i.price) || 0;
@@ -502,6 +507,11 @@
           : "";
         return `• ${i.name} — ${status} (Stock: ${qtyNum}${moneyPart})`;
       });
+
+      if (alertTotalValue > 0) {
+        lines.push(`Alert Stock Value: ${formatMoney(alertTotalValue)}`);
+      }
+
       const summaryText = `Stock Alert List:\n${lines.join("\n")}`;
 
       try {
@@ -598,6 +608,4 @@
     }
 
     render();
-  </script>
-</body>
-</html>
+  </
