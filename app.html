@@ -116,16 +116,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       padding: 12px;
       border-radius: 10px;
       background: #0f172a;
       border: 1px solid #334155;
       margin-bottom: 8px;
-    }
-    .item > div:first-child {
-      flex: 1 1 auto;
-      min-width: 0;
     }
     .item.low-stock {
       border-color: #f59e0b;
@@ -135,11 +131,7 @@
       border-color: #ef4444;
       background: rgba(220, 38, 38, 0.18);
     }
-    .item-name {
-      font-weight: 700;
-      font-size: 16px;
-      overflow-wrap: anywhere;
-    }
+    .item-name { font-weight: 700; font-size: 16px; }
     .item-qty { font-size: 13px; color: #cbd5e1; margin-top: 2px; }
     .item-sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
     .badge-low {
@@ -164,10 +156,8 @@
     }
     .actions {
       display: flex;
-      align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
-      flex-shrink: 0;
       justify-content: flex-end;
     }
     .empty {
