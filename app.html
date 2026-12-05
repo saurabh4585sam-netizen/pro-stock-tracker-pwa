@@ -224,7 +224,6 @@
       </div>
 
       <div id="stockList"></div>
-      <div id="alertStatusMsg" class="msg"></div>
     </div>
 
     <!-- Backup & Restore -->
@@ -263,7 +262,6 @@
     const totalValueEl = document.getElementById("totalValueEl");
     const copyAlertsBtn = document.getElementById("copyAlertsBtn");
     const stockListEl = document.getElementById("stockList");
-    const alertStatusMsg = document.getElementById("alertStatusMsg");
     const backupBox = document.getElementById("backupBox");
     const exportBtn = document.getElementById("exportBtn");
     const downloadBtn = document.getElementById("downloadBtn");
@@ -308,11 +306,6 @@
     function showMessage(text, isError = false) {
       statusMsg.style.color = isError ? "#fca5a5" : "#86efac";
       statusMsg.textContent = text;
-    }
-
-    function showAlertMessage(text, isError = false) {
-      alertStatusMsg.style.color = isError ? "#fca5a5" : "#86efac";
-      alertStatusMsg.textContent = text;
     }
 
     function formatMoney(num) {
@@ -441,7 +434,6 @@
 
       saveItems();
       render();
-      showAlertMessage("");
       addForm.reset();
       itemNameInput.focus();
     });
@@ -496,14 +488,9 @@
     copyAlertsBtn.addEventListener("click", async () => {
       const alertItems = items.filter(i => isOutStock(i.qty) || isLowStock(i.qty));
       if (alertItems.length === 0) {
-        showAlertMessage("Abhi koi Low ya Out stock item nahi hai.");
+        showMessage("Abhi koi Low ya Out stock item nahi hai.");
         return;
       }
-
-      const alertTotalValue = alertItems.reduce(
-        (sum, i) => sum + ((Number(i.qty) || 0) * (Number(i.price) || 0)),
-        0
-      );
 
       const lines = alertItems.map(i => {
         const qtyNum = Number(i.qty) || 0;
@@ -515,19 +502,14 @@
           : "";
         return `• ${i.name} — ${status} (Stock: ${qtyNum}${moneyPart})`;
       });
-
-      if (alertTotalValue > 0) {
-        lines.push(`Alert Stock Value: ${formatMoney(alertTotalValue)}`);
-      }
-
       const summaryText = `Stock Alert List:\n${lines.join("\n")}`;
 
       try {
         await navigator.clipboard.writeText(summaryText);
-        showAlertMessage(`Alert list copy ho gayi (${alertItems.length} items).`);
+        showMessage(`Alert list copy ho gayi (${alertItems.length} items).`);
       } catch {
         backupBox.value = summaryText;
-        showAlertMessage(`Alert list backup box mein aa gayi (${alertItems.length} items).`);
+        showMessage(`Alert list neeche box mein aa gayi (${alertItems.length} items).`);
       }
     });
 
@@ -603,4 +585,19 @@
         items = cleaned;
         saveItems();
         render();
-        showMessage(`Restore safal raha 
+        showMessage(`Restore safal raha (${items.length} items load hue).`);
+      } catch {
+        showMessage("Sahi JSON paste karein tab Restore dabayein.", true);
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
